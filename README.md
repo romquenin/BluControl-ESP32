@@ -11,6 +11,7 @@ This fork only keeps what these controllers need. For the other controllers supp
 | Controller | Status | Page |
 |---|---|---|
 | **Sega Dreamcast** | ✅ v1: buttons, stick, analog triggers, and the **VMU** (saves and screen) through a modified BlueRetro, with 4 VMU pages (800 blocks) | [docs/dreamcast.md](docs/dreamcast.md) |
+| **Sega Saturn** | ✅ v3: buttons wired to the ESP32, power on/off with Start, Switch layout by position with − / Home / Capture on Start combinations | [docs/saturn.md](docs/saturn.md) |
 | **Nintendo GameCube** | ✅ v1: in Yakara's style, with rumble through the BluPower GC board · 🚧 v2 "cable mode", with the controller board kept intact | [docs/gamecube.md](docs/gamecube.md) |
 
 Ready-to-flash firmware is in the [Releases](https://github.com/romquenin/BluControl-ESP32/releases). Each release contains the latest firmware for every controller.
@@ -47,7 +48,7 @@ Requires **ESP-IDF v5.0** and Node.js (for the update web page).
 git clone --recursive https://github.com/romquenin/BluControl-ESP32
 cd BluControl-ESP32
 . $IDF_PATH/export.sh
-./build.sh dreamcast    # or: ./build.sh gamecube
+./build.sh dreamcast    # or: ./build.sh gamecube, ./build.sh saturn
 ```
 
 The script applies the patches, builds the three modes, and writes two files to `release/`:

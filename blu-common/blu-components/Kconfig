@@ -672,6 +672,14 @@ menu "BluControl Configuration"
             depends on BLUCONTROL_GC_CABLE
     endmenu
 
+    config BLUCONTROL_SATURN_SWITCH_MAP
+        bool "Saturn pad: Switch mode buttons by position"
+        default n
+        help
+            Switch mode only: Saturn A -> B, B -> A, X -> Y, Y -> X, C -> R, Z -> L,
+            L -> ZL, R -> ZR. Start + X = Minus, Start + R = Home, Start + L = Capture.
+            Expects the Saturn config slots (A=C, B=B, Y=A, X=Y, ZL=X, ZR=Z, L=L, R=R).
+
     menu "Dreamcast (Maple bus)"
         config BLUCONTROL_DREAMCAST
             bool "Read an original Dreamcast pad through its Maple bus"

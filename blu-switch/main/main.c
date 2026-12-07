@@ -217,6 +217,87 @@ void button_task()
     hoja_button_data.button_home   |= home;
     hoja_button_data.button_select |= minus;
 }
+#elif defined(CONFIG_BLUCONTROL_SATURN_SWITCH_MAP)
+#include "esp_timer.h"
+#define SAT_PLUS_HOLD_MS 500
+#define SAT_PLUS_TAP_MS  100
+/* Saturn pad (config slots -> Saturn buttons: A=C, B=B, Y=A, X=Y, ZL=X, ZR=Z, L=L, R=R).
+ * Switch mode by position: Saturn A -> B, B -> A, X -> Y, Y -> X, C -> R, Z -> L,
+ * L -> ZL, R -> ZR. Start + X = Minus, Start + R = Home, Start + L = Capture.
+ * Start alone gives + on release (or held after 0.5 s), never during a combination.
+ * BlueRetro mode is not affected (it keeps the config slots). */
+void button_task()
+{
+    blu_refresh_buttons();
+
+    bool sat_a = blu_buttons.button_Y.value;
+    bool sat_b = blu_buttons.button_B.value;
+    bool sat_c = blu_buttons.button_A.value;
+    bool sat_x = blu_buttons.trigger_zl.value;
+    bool sat_y = blu_buttons.button_X.value;
+    bool sat_z = blu_buttons.trigger_zr.value;
+    bool sat_l = blu_buttons.trigger_l.value;
+    bool sat_r = blu_buttons.trigger_r.value;
+    bool start_held = blu_buttons.special_start.value;
+    bool minus = false, home = false, capture = false;
+
+    /* Start is a modifier: + is sent on release after a short tap, or held after
+     * SAT_PLUS_HOLD_MS alone. Never + when Start was used for a combination. */
+    static bool s_prev_start = false, s_combo = false, s_plus_hold = false;
+    static int64_t s_start_since = 0, s_plus_until = 0;
+    int64_t now = esp_timer_get_time() / 1000;
+
+    if (start_held)
+    {
+        if (!s_prev_start)
+        {
+            s_start_since = now;
+            s_combo = false;
+            s_plus_hold = false;
+        }
+        if (sat_x) { minus = true;   sat_x = false; s_combo = true; }
+        if (sat_r) { home = true;    sat_r = false; s_combo = true; }
+        if (sat_l) { capture = true; sat_l = false; s_combo = true; }
+        if (s_combo)
+        {
+            s_plus_hold = false;
+        }
+        else if (now - s_start_since >= SAT_PLUS_HOLD_MS)
+        {
+            s_plus_hold = true;
+        }
+    }
+    else if (s_prev_start)
+    {
+        if (!s_combo && !s_plus_hold)
+        {
+            s_plus_until = now + SAT_PLUS_TAP_MS;
+        }
+        s_combo = false;
+        s_plus_hold = false;
+    }
+    s_prev_start = start_held;
+    bool start = (start_held && s_plus_hold) || now < s_plus_until;
+
+    hoja_button_data.button_down        |= sat_a;
+    hoja_button_data.button_right       |= sat_b;
+    hoja_button_data.button_left        |= sat_x;
+    hoja_button_data.button_up          |= sat_y;
+    hoja_button_data.trigger_r          |= sat_c;
+    hoja_button_data.trigger_l          |= sat_z;
+    hoja_button_data.trigger_zl         |= sat_l;
+    hoja_button_data.trigger_zr         |= sat_r;
+
+    hoja_button_data.dpad_right         |= blu_buttons.dpad_right.value;
+    hoja_button_data.dpad_down          |= blu_buttons.dpad_down.value;
+    hoja_button_data.dpad_left          |= blu_buttons.dpad_left.value;
+    hoja_button_data.dpad_up            |= blu_buttons.dpad_up.value;
+
+    hoja_button_data.button_start       |= start;
+    hoja_button_data.button_select      |= minus;
+    hoja_button_data.button_home        |= home;
+    hoja_button_data.button_capture     |= capture;
+}
 #else
 void button_task()
 {
