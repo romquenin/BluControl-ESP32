@@ -7,6 +7,13 @@ menu "BluControl OTA Configuration"
     config BLUCONTROL_OTA_LED_ACTIVE_LOW
         bool "OTA LED lights on LOW level"
         default n
+    config BLUCONTROL_OTA_DRIVE_HIGH_GPIO
+        int "GPIO driven high in OTA mode (-1 = none), e.g. Saturn TH"
+        default -1
+    config BLUCONTROL_OTA_DRIVE_LOW_GPIO
+        int "GPIO driven low in OTA mode (-1 = none), e.g. Saturn TR"
+        default -1
+
     config BLUCONTROL_OTA_POWER_BUTTON_GPIO
         int "Power button GPIO (software energy mode)"
         default -1

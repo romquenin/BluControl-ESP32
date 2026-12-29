@@ -11,7 +11,7 @@ This fork only keeps what these controllers need. For the other controllers supp
 | Controller | Status | Page |
 |---|---|---|
 | **Sega Dreamcast** | ✅ v1: buttons, stick, analog triggers, and the **VMU** (saves and screen) through a modified BlueRetro, with 4 VMU pages (800 blocks) | [docs/dreamcast.md](docs/dreamcast.md) |
-| **Sega Saturn** | ✅ v3: buttons wired to the ESP32, power on/off with Start, Switch layout by position with − / Home / Capture on Start combinations | [docs/saturn.md](docs/saturn.md) |
+| **Sega Saturn** | ✅ v3: buttons wired to the ESP32, power on/off with Start, Switch layout by position with − / Home / Capture on Start combinations. New: **chip kept** version, 7 wires on the original cable holes | [docs/saturn.md](docs/saturn.md) |
 | **Nintendo GameCube** | ✅ v1: in Yakara's style, with rumble through the BluPower GC board · 🚧 v2 "cable mode", with the controller board kept intact | [docs/gamecube.md](docs/gamecube.md) |
 
 Ready-to-flash firmware is in the [Releases](https://github.com/romquenin/BluControl-ESP32/releases). Each release contains the latest firmware for every controller.

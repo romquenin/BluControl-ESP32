@@ -251,6 +251,7 @@ esp_err_t wifi_init_softap(void)
 #include "esp_sleep.h"
 #include "esp_timer.h"
 #include "driver/rtc_io.h"
+static void ota_drive_pins(bool hold);
 
 #define OTA_PWR_BTN CONFIG_BLUCONTROL_OTA_POWER_BUTTON_GPIO
 #ifdef CONFIG_BLUCONTROL_OTA_LED_ACTIVE_LOW
@@ -290,10 +291,33 @@ static void ota_power_off(void)
         vTaskDelay(10 / portTICK_PERIOD_MS);
     }
 
+    ota_drive_pins(true);
+    gpio_deep_sleep_hold_en();
     esp_sleep_enable_ext0_wakeup(OTA_PWR_BTN, 0);
     rtc_gpio_pullup_en(OTA_PWR_BTN);
     rtc_gpio_pulldown_dis(OTA_PWR_BTN);
     esp_deep_sleep_start();
+}
+
+/* Pins the pad needs at a fixed level, e.g. a Saturn pad's select lines so that
+ * D3 shows Start (power button); held during deep sleep for the wake-up */
+static void ota_drive_pins(bool hold)
+{
+#if defined(CONFIG_BLUCONTROL_OTA_DRIVE_HIGH_GPIO) && CONFIG_BLUCONTROL_OTA_DRIVE_HIGH_GPIO >= 0
+    gpio_hold_dis(CONFIG_BLUCONTROL_OTA_DRIVE_HIGH_GPIO);
+    gpio_reset_pin(CONFIG_BLUCONTROL_OTA_DRIVE_HIGH_GPIO);
+    gpio_set_direction(CONFIG_BLUCONTROL_OTA_DRIVE_HIGH_GPIO, GPIO_MODE_OUTPUT);
+    gpio_set_level(CONFIG_BLUCONTROL_OTA_DRIVE_HIGH_GPIO, 1);
+    if (hold) gpio_hold_en(CONFIG_BLUCONTROL_OTA_DRIVE_HIGH_GPIO);
+#endif
+#if defined(CONFIG_BLUCONTROL_OTA_DRIVE_LOW_GPIO) && CONFIG_BLUCONTROL_OTA_DRIVE_LOW_GPIO >= 0
+    gpio_hold_dis(CONFIG_BLUCONTROL_OTA_DRIVE_LOW_GPIO);
+    gpio_reset_pin(CONFIG_BLUCONTROL_OTA_DRIVE_LOW_GPIO);
+    gpio_set_direction(CONFIG_BLUCONTROL_OTA_DRIVE_LOW_GPIO, GPIO_MODE_OUTPUT);
+    gpio_set_level(CONFIG_BLUCONTROL_OTA_DRIVE_LOW_GPIO, 0);
+    if (hold) gpio_hold_en(CONFIG_BLUCONTROL_OTA_DRIVE_LOW_GPIO);
+#endif
+    (void)hold;
 }
 
 static void ota_power_button_task(void *obj)
@@ -360,6 +384,7 @@ void app_main(void)
 
 #if defined(CONFIG_BLUCONTROL_OTA_POWER_BUTTON_GPIO) && CONFIG_BLUCONTROL_OTA_POWER_BUTTON_GPIO >= 0
     gpio_deep_sleep_hold_dis();
+    ota_drive_pins(false);
     if (OTA_LED_GPIO >= 0)
     {
         gpio_hold_dis(OTA_LED_GPIO);

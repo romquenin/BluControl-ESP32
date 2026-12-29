@@ -1,6 +1,10 @@
 # Wireless Saturn controller
 
-An original Sega Saturn controller (board **SEGA 171-6830B**) made wireless with an ESP32. Its chip is removed, and every button is wired directly to the ESP32.
+An original Sega Saturn controller (board **SEGA 171-6830B**) made wireless with an ESP32. Two ways to build it:
+- **[Chip removed](#wiring)**: every button is wired directly to the ESP32 (14 wires). Firmware `saturn`.
+- **[Original chip kept](#version-with-the-original-chip-kept)**: only 7 wires, on the holes of the original cable. Nothing to desolder on the controller board. Firmware `saturn_chip`.
+
+Both builds work the same way (same gestures, same Switch layout).
 
 Two modes:
 - **Switch mode**: the controller is seen as a Nintendo Switch Pro Controller.
@@ -58,6 +62,50 @@ Remove the controller's chip. Each wire is soldered to a **pad of the removed ch
 | cable connector pin 1 (= pad 12) | Ground | GND |
 
 Leave pads 15 to 24 unconnected. IO21 is not used. Start must be on **IO32**: it has to be an RTC GPIO to wake the ESP32 up.
+
+## Version with the original chip kept
+
+The Saturn pad's own chip (**SEGA 315-5789A**) stays on the board. The ESP32 plays the console: it drives the two select lines TH and TR, and reads the buttons four at a time on D0 to D3. Tested on real hardware (December 2026), on a Japanese white pad with coloured buttons (HSS-0101, board 171-6830B), with every button working.
+
+### Downloads
+
+| File | Where |
+|---|---|
+| `BluControl_Saturn_chip_v1.updpkg` | Wi-Fi update |
+| `BluControl_Saturn_chip_v1_FULL_0x0.bin` | first install or recovery over USB, at address **0x0** |
+
+To build it yourself: `./build.sh saturn_chip`.
+
+### Wiring
+
+Same parts as above (ESP32, BluPower regulator, TP4056, battery, LEDs). Remove the original cable, then solder 7 wires on its holes:
+
+![Saturn wiring, chip kept](images/saturn_chip_kept_wiring.jpg)
+
+| Hole (as printed on the board) | Original wire | Signal | 315-5789A pin | ESP32 |
+|---|---|---|---|---|
+| 1 | white | GND | 12 | GND |
+| 2 | black | D0 | 17 | IO27 |
+| 3 | green | D1 | 18 | IO14 |
+| 4 | blue | VCC | 24 | 3V3 |
+| 5 | brown | VCC (pin 6 of the plug, tied to hole 4 on the board) | 24 | nothing |
+| 6 | grey | D2 | 19 | IO13 |
+| 7 | yellow | D3 | 20 | IO32 |
+| 8 | orange | TH (S0) | 22 | IO25 |
+| 9 | red | TR (S1) | 23 | IO26 |
+
+The hole numbers printed on the board do **not** follow the plug's pin order. Before soldering, check with a multimeter (continuity): each hole must beep with the chip pin given in the table. Chip pins 1 to 12 are on the bottom row, 13 to 24 on the top row (pin 13 = X, top right).
+
+The pad is powered with **3.3 V** from the BluPower, never 5 V: the ESP32 inputs are not 5 V tolerant. The 315-5789A works fine at 3.3 V.
+
+When idle, the ESP32 keeps TH=1 and TR=0, so D3 carries Start and D2 carries A. That way Start powers the controller on, wakes it from sleep, and Start + A works for the mode change and the Wi-Fi update. The pad stays powered while the ESP32 sleeps.
+
+### Build tips (learnt the hard way)
+
+- **Flash the ESP32 before soldering it.** It is much easier, and the firmware never drives a line the pad chip is driving.
+- **Check the BluPower before connecting the ESP32**: battery on J1, nothing on J2, you must read 3.3 V on J2 and nothing may get warm. A wrong or fake regulator in U1 (it must be an AP2112K-3.3, pinout 1 VIN, 2 GND, 3 EN, 5 VOUT) can get hot enough to melt its own solder. C1 = 10 µF, C2 = 22 µF, C3 = 100 µF.
+- **A short on 3V3 can lock the TP4056 protection**: its output drops (about 1.3 V) even after the short is gone. Plugging the USB-C cable in for a few seconds resets it.
+- **A bare ESP32 module that has been overheated can bridge IO0, IO2 and IO4 under its shield** (adjacent pins of the ESP32 chip). With IO0 not high at boot, the ESP32 stays in download mode: the red LED glows dimly, IO4 and IO0 read about 1.2 V and nothing responds. Before wiring, check that IO0, IO2 and IO4 do not beep together. Fix: remove the shield, add flux, and run the iron along the chip pins.
 
 ## Using it
 

@@ -128,6 +128,11 @@ __attribute__((weak)) void blu_energy_before_sleep(void)
 {
 }
 
+/* Lets an app set up its pins before the power button is read (e.g. a pad's select lines) */
+__attribute__((weak)) void blu_energy_early_init(void)
+{
+}
+
 static void enter_deep_sleep(void)
 {
     blu_rumble_stop();
@@ -331,6 +336,7 @@ void blu_energy_init()
     #ifdef CONFIG_BLUCONTROL_ENERGY_MODE_SOFTWARE
     /* Undo what the previous deep sleep set up */
     gpio_deep_sleep_hold_dis();
+    blu_energy_early_init();
     for (int i = 0; i < LEDS_COUNT; i++)
     {
         if (s_leds[i] >= 0)

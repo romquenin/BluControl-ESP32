@@ -672,6 +672,32 @@ menu "BluControl Configuration"
             depends on BLUCONTROL_GC_CABLE
     endmenu
 
+    config BLUCONTROL_SATURN_MUX
+        bool "Saturn pad: keep its chip (read through TH/TR and D0..D3)"
+        default n
+        help
+            Wire the pad's own cable pads instead of every button: TH and TR are
+            outputs, D0..D3 inputs. Button slots are filled like the wired Saturn build.
+
+    config BLUCONTROL_SATURN_MUX_TH_GPIO
+        int "TH (S0) GPIO" if BLUCONTROL_SATURN_MUX
+        default 25
+    config BLUCONTROL_SATURN_MUX_TR_GPIO
+        int "TR (S1) GPIO" if BLUCONTROL_SATURN_MUX
+        default 26
+    config BLUCONTROL_SATURN_MUX_D0_GPIO
+        int "D0 GPIO" if BLUCONTROL_SATURN_MUX
+        default 27
+    config BLUCONTROL_SATURN_MUX_D1_GPIO
+        int "D1 GPIO" if BLUCONTROL_SATURN_MUX
+        default 14
+    config BLUCONTROL_SATURN_MUX_D2_GPIO
+        int "D2 GPIO (A when idle, also the OTA button)" if BLUCONTROL_SATURN_MUX
+        default 13
+    config BLUCONTROL_SATURN_MUX_D3_GPIO
+        int "D3 GPIO (Start when idle, must be an RTC GPIO to wake up)" if BLUCONTROL_SATURN_MUX
+        default 32
+
     config BLUCONTROL_SATURN_SWITCH_MAP
         bool "Saturn pad: Switch mode buttons by position"
         default n

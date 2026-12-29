@@ -67,9 +67,111 @@ blu_button_t *buttons_ref[buttons_length] =
 void prepare_buttons_gpio();
 void prepare_rumbles_gpio();
 
+#ifdef CONFIG_BLUCONTROL_SATURN_MUX
+/*
+ * Saturn pad with its own chip kept (315-5789A): the ESP32 plays the console.
+ * TH (S0) and TR (S1) select a group, D0..D3 give 4 buttons, active low:
+ *   TH=0 TR=0: Z  Y  X  R        TH=1 TR=0: B  C  A  Start
+ *   TH=0 TR=1: Up Dn Lt Rt       TH=1 TR=1: -  -  -  L
+ * Idle state is TH=1 TR=0, so D3 = Start and D2 = A can be read directly by the
+ * power code (power button, OTA button, wake-up from deep sleep).
+ * Config slots stay the ones of the wired Saturn build:
+ *   A=C, B=B, Y=A, X=Y, ZL=X, ZR=Z, L=L, R=R.
+ */
+#include "esp_rom_sys.h"
+#define SAT_TH CONFIG_BLUCONTROL_SATURN_MUX_TH_GPIO
+#define SAT_TR CONFIG_BLUCONTROL_SATURN_MUX_TR_GPIO
+static const gpio_num_t sat_d[4] = {
+    CONFIG_BLUCONTROL_SATURN_MUX_D0_GPIO, CONFIG_BLUCONTROL_SATURN_MUX_D1_GPIO,
+    CONFIG_BLUCONTROL_SATURN_MUX_D2_GPIO, CONFIG_BLUCONTROL_SATURN_MUX_D3_GPIO };
+
+static void sat_select(int th, int tr)
+{
+    gpio_set_level(SAT_TH, th);
+    gpio_set_level(SAT_TR, tr);
+    esp_rom_delay_us(20);
+}
+
+static uint8_t sat_read(void)
+{
+    uint8_t v = 0;
+    for (int i = 0; i < 4; i++)
+    {
+        if (gpio_get_level(sat_d[i]) == 0)
+        {
+            v |= 1 << i;
+        }
+    }
+    return v;
+}
+
+/* Select lines as outputs, idle state TH=1 TR=0; called before the power code reads Start */
+void blu_energy_early_init(void)
+{
+    gpio_hold_dis(SAT_TH);
+    gpio_hold_dis(SAT_TR);
+    gpio_reset_pin(SAT_TH);
+    gpio_reset_pin(SAT_TR);
+    gpio_set_direction(SAT_TH, GPIO_MODE_OUTPUT);
+    gpio_set_direction(SAT_TR, GPIO_MODE_OUTPUT);
+    sat_select(1, 0);
+    for (int i = 0; i < 4; i++)
+    {
+        gpio_reset_pin(sat_d[i]);
+        gpio_set_direction(sat_d[i], GPIO_MODE_INPUT);
+        gpio_set_pull_mode(sat_d[i], GPIO_PULLUP_ONLY);
+    }
+}
+
+/* Keep TH=1 TR=0 during deep sleep, so pressing Start pulls D3 low and wakes us up */
+void blu_energy_before_sleep(void)
+{
+    sat_select(1, 0);
+    gpio_hold_en(SAT_TH);
+    gpio_hold_en(SAT_TR);
+}
+
+static void sat_set(blu_button_t *b, bool pressed)
+{
+    b->old_value = b->value;
+    b->value = pressed;
+}
+
+void blu_refresh_buttons(void)
+{
+    sat_select(0, 0);
+    uint8_t g0 = sat_read();          /* Z Y X R */
+    sat_select(1, 0);
+    uint8_t g1 = sat_read();          /* B C A Start */
+    sat_select(0, 1);
+    uint8_t g2 = sat_read();          /* Up Down Left Right */
+    sat_select(1, 1);
+    uint8_t g3 = sat_read();          /* - - - L */
+    sat_select(1, 0);                 /* back to idle */
+
+    sat_set(&blu_buttons.trigger_zr,    g0 & 1);   /* Z */
+    sat_set(&blu_buttons.button_X,      g0 & 2);   /* Y */
+    sat_set(&blu_buttons.trigger_zl,    g0 & 4);   /* X */
+    sat_set(&blu_buttons.trigger_r,     g0 & 8);   /* R */
+    sat_set(&blu_buttons.button_B,      g1 & 1);   /* B */
+    sat_set(&blu_buttons.button_A,      g1 & 2);   /* C */
+    sat_set(&blu_buttons.button_Y,      g1 & 4);   /* A */
+    sat_set(&blu_buttons.special_start, g1 & 8);   /* Start */
+    sat_set(&blu_buttons.dpad_up,       g2 & 1);
+    sat_set(&blu_buttons.dpad_down,     g2 & 2);
+    sat_set(&blu_buttons.dpad_left,     g2 & 4);
+    sat_set(&blu_buttons.dpad_right,    g2 & 8);
+    sat_set(&blu_buttons.trigger_l,     g3 & 8);   /* L */
+}
+#endif /* CONFIG_BLUCONTROL_SATURN_MUX */
+
 void blu_init_hardware(void)
 {
+#ifdef CONFIG_BLUCONTROL_SATURN_MUX
+    blu_energy_early_init();
+#else
     prepare_buttons_gpio();
+#endif
     prepare_rumbles_gpio();
 
     #if defined(CONFIG_BLUCONTROL_LEFT_STICK_ANALOG) || defined(CONFIG_BLUCONTROL_RIGHT_STICK_ANALOG)
@@ -89,6 +191,7 @@ void blu_init_hardware(void)
 
 bool isButtonPressed = false;
 int checkedGPIOs = 0;
+#ifndef CONFIG_BLUCONTROL_SATURN_MUX
 void blu_refresh_buttons(void)
 {
     for (int i = 0; i < buttons_length; i++)
@@ -125,6 +228,7 @@ void blu_refresh_buttons(void)
         buttons_ref[i]->value = isButtonPressed;
     }
 }
+#endif
 
 uint8_t blu_get_button_state(gpio_num_t gpio_num)
 {
