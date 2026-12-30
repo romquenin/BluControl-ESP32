@@ -670,6 +670,15 @@ menu "BluControl Configuration"
             default 21
             range 0 31
             depends on BLUCONTROL_GC_CABLE
+        config BLUCONTROL_GC_START_GPIO
+            int "Start button read directly on a GPIO (-1 = from the pad)"
+            default -1
+            range -1 39
+            depends on BLUCONTROL_GC_CABLE
+            help
+                For a pad powered on and off with Start: a wire from the Start contact
+                (its trace to the pad chip cut) to an RTC GPIO, also used as the
+                power button. Start is then taken from this GPIO, not from the pad.
     endmenu
 
     config BLUCONTROL_SATURN_MUX

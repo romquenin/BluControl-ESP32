@@ -37,6 +37,7 @@ static int64_t s_boot_us;
 static uint32_t s_errors;
 static volatile bool s_rumble;
 static DRAM_ATTR uint8_t s_rx[16];
+static volatile uint16_t s_last_buttons;
 
 /* Sends tx[] + stop bit, then reads rxlen bytes. Returns complete bytes read. */
 static IRAM_ATTR int jb_xfer(const uint8_t *tx, int txlen, int rxlen, uint32_t resp_us)
@@ -116,6 +117,10 @@ void gc_joybus_init(int gpio)
     gpio_set_direction((gpio_num_t)gpio, GPIO_MODE_INPUT);
     gpio_set_pull_mode((gpio_num_t)gpio, GPIO_PULLUP_ONLY);   /* + external 1k */
     GPIO.out_w1tc = s_pin;
+#if CONFIG_BLUCONTROL_GC_START_GPIO >= 0
+    gpio_set_direction((gpio_num_t)CONFIG_BLUCONTROL_GC_START_GPIO, GPIO_MODE_INPUT);
+    gpio_set_pull_mode((gpio_num_t)CONFIG_BLUCONTROL_GC_START_GPIO, GPIO_PULLUP_ONLY);
+#endif
     ESP_LOGI(LOG_TAG, "Reset reason %d", (int)esp_reset_reason());
     ESP_LOGI(LOG_TAG, "Joybus host on GPIO%d, CPU %lu MHz", gpio, (unsigned long)s_mhz);
 }
@@ -152,6 +157,15 @@ bool gc_joybus_read(gc_pad_state_t *st)
         return false;
     }
     st->buttons = (uint16_t)((s_rx[0] & 0x1F) | ((s_rx[1] & 0x7F) << 8));
+#if CONFIG_BLUCONTROL_GC_START_GPIO >= 0
+    /* Start is wired straight to a GPIO (its trace to the pad chip is cut) */
+    st->buttons &= (uint16_t)~GC_BTN_START;
+    if (gpio_get_level((gpio_num_t)CONFIG_BLUCONTROL_GC_START_GPIO) == 0)
+    {
+        st->buttons |= GC_BTN_START;
+    }
+#endif
+    s_last_buttons = st->buttons;
     st->sx = s_rx[2];
     st->sy = s_rx[3];
     st->cx = s_rx[4];
@@ -283,6 +297,25 @@ void gc_no_pad_fallback(void)
     {
         ESP_LOGW(LOG_TAG, "No pad for 20 s: OTA mode");
         boot_partition(ESP_PARTITION_SUBTYPE_APP_OTA_0);
+    }
+}
+
+#if CONFIG_BLUCONTROL_GC_START_GPIO >= 0
+/* Z + Start (mode switch) must not also count as the Start power-off hold */
+bool blu_energy_power_off_allowed(void)
+{
+    return !(s_last_buttons & GC_BTN_Z);
+}
+#endif
+
+/* Deep sleep: the pad is unpowered, so its data line must not be pulled up */
+void blu_energy_before_sleep(void)
+{
+    if (s_pin)
+    {
+        int gpio = __builtin_ctz(s_pin);
+        gpio_set_direction((gpio_num_t)gpio, GPIO_MODE_INPUT);
+        gpio_set_pull_mode((gpio_num_t)gpio, GPIO_FLOATING);
     }
 }
 

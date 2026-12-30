@@ -63,6 +63,7 @@ static void periph_power(bool on)
     gpio_hold_dis((gpio_num_t)PERIPH_PWR);
     gpio_reset_pin((gpio_num_t)PERIPH_PWR);
     gpio_set_direction((gpio_num_t)PERIPH_PWR, GPIO_MODE_OUTPUT);
+    gpio_set_drive_capability((gpio_num_t)PERIPH_PWR, GPIO_DRIVE_CAP_3);
     gpio_set_level((gpio_num_t)PERIPH_PWR, on ? 1 : 0);
     if (!on)
     {
@@ -126,6 +127,12 @@ static int current_mode_led(void)
 /* Lets an app park its own pins before sleeping (e.g. the Maple bus lines) */
 __attribute__((weak)) void blu_energy_before_sleep(void)
 {
+}
+
+/* Lets an app veto the power-off hold (e.g. Start is part of a held combination) */
+__attribute__((weak)) bool blu_energy_power_off_allowed(void)
+{
+    return true;
 }
 
 /* Lets an app set up its pins before the power button is read (e.g. a pad's select lines) */
@@ -297,7 +304,7 @@ static void power_button_task(void *params)
                 wait_release = false;
             }
         }
-        else if (pwr && (OTA_IS_PWR || !is_pressed(OTA_BTN)))
+        else if (pwr && (OTA_IS_PWR || !is_pressed(OTA_BTN)) && blu_energy_power_off_allowed())
         {
             if (hold_start == 0)
             {
