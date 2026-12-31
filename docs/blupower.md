@@ -31,7 +31,7 @@ J1, J2 and J3 are 2.54 mm holes for soldering wires directly. They are not assem
 | Build | Parts |
 |---|---|
 | [GameCube](gamecube.md) version 1 (Yakara style, with rumble) | **all** |
-| [GameCube](gamecube.md) version 2 (cable mode) | regulator only: **U1, C1, C2, C3**, plus an external 5 V boost |
+| [GameCube](gamecube.md) version 2 (cable mode) | regulator only: **U1, C1, C2, C3**, no boost (rumble runs on the battery) |
 | [Dreamcast](dreamcast.md) | regulator only: **U1, C1, C2, C3**, plus an external 5 V boost |
 
 ## Pinout
